@@ -628,17 +628,17 @@
           mottoGroup.add(topMotto3D);
           mottoGroup.add(bottomMotto3D);
 
-          // Upper-right "e+" badge perched near outer upper-right rim representing positron / positive matter
-          const ePlusTex = createSymbolBadgeTexture('e+', '#fef08a', '#facc15', 'rgba(20, 24, 10, 0.92)', 56);
-          const ePlusSpriteMat = new THREE.SpriteMaterial({
-            map: ePlusTex,
+          // Upper-right "e-" badge perched near outer upper-right rim representing standard electron / ordinary matter
+          const eMinusTex = createSymbolBadgeTexture('e-', '#fef08a', '#facc15', 'rgba(20, 24, 10, 0.92)', 56);
+          const eMinusSpriteMat = new THREE.SpriteMaterial({
+            map: eMinusTex,
             transparent: true,
             depthWrite: false
           });
-          const ePlusSprite = new THREE.Sprite(ePlusSpriteMat);
-          ePlusSprite.position.set(3.45, 2.72, 0.22);
-          ePlusSprite.scale.set(0.76, 0.76, 1);
-          mottoGroup.add(ePlusSprite);
+          const eMinusSprite = new THREE.Sprite(eMinusSpriteMat);
+          eMinusSprite.position.set(3.45, 2.72, 0.22);
+          eMinusSprite.scale.set(0.76, 0.76, 1);
+          mottoGroup.add(eMinusSprite);
 
           // --- 5.2 Twin Eight-Pointed Stars (Left & Right) ---
           function createOctagramGeometry(outerR, innerR, depth) {
