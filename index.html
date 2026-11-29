@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>nepp1963 — 3D Interactive Emblem</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23050914' stroke='%232563eb' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%232563eb' stroke-width='1.8'/%3E%3Ccircle cx='32' cy='32' r='19.5' fill='none' stroke='%23ef4444' stroke-width='1.5'/%3E%3Cpolygon points='21,24 43,24 32,45' fill='none' stroke='%234ade80' stroke-width='2.2' stroke-linejoin='round'/%3E%3Ccircle cx='21' cy='24' r='3.5' fill='%2309152b' stroke='%233b82f6' stroke-width='1.5'/%3E%3Ccircle cx='43' cy='24' r='3.5' fill='%23220b12' stroke='%23ef4444' stroke-width='1.5'/%3E%3Ccircle cx='32' cy='45' r='3.5' fill='%23072116' stroke='%2322c55e' stroke-width='1.5'/%3E%3Ctext x='32' y='35' text-anchor='middle' fill='%23facc15' font-family='monospace' font-weight='bold' font-size='13'%3EE%3C/text%3E%3C/svg%3E"
+  />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* Full-screen Three.js canvas styling */
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020409;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+    }
+
+    .mono-label {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    canvas#emblem3dCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas#emblem3dCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* Custom slider styling */
+    input[type="range"].cosmic-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(148, 163, 184, 0.24);
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+
+    input[type="range"].cosmic-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+
+    input[type="range"].cosmic-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+  </style>
+</head>
+<body class="relative w-full h-full select-none">
+
+  <!-- Full-Viewport 3D WebGL Canvas -->
+  <canvas id="emblem3dCanvas"></canvas>
+
+  <!-- Top Compact Header -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 px-4 sm:px-6 pt-3.5 pb-2 flex items-start justify-between gap-3">
+    <div class="pointer-events-auto rounded-2xl px-3.5 py-2.5 bg-slate-950/75 border border-slate-800/80 backdrop-blur-md shadow-xl">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+        <h1 class="text-xs sm:text-sm font-semibold tracking-wide text-slate-100">
+          NEPP1963 <span class="text-slate-400 font-normal">3D</span>
+        </h1>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-0.5 hidden sm:block">
+        Drag to orbit · Scroll to zoom · Double-click to reset view
+      </p>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-2">
+      <button
+        id="snapshotBtn"
+        type="button"
+        class="px-3 py-2 rounded-xl text-xs font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 backdrop-blur-md transition cursor-pointer"
+      >
+        Save PNG
+      </button>
+      <button
+        id="toggleHudBtn"
+        type="button"
+        class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/80 hover:bg-slate-800/90 text-slate-200 border border-slate-700/60 backdrop-blur-md transition cursor-pointer"
+      >
+        Hide HUD
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Status Message (replaces alert()) -->
+  <div
+    id="statusToast"
+    class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl text-xs font-medium bg-slate-900/95 text-emerald-300 border border-emerald-500/40 shadow-xl opacity-0 transition-opacity duration-300"
+  >
+    Snapshot saved!
+  </div>
+
+  <!-- Bottom Collapsible Control Dock -->
+  <footer id="hudDock" class="fixed bottom-3 left-0 right-0 z-20 px-3 sm:px-6 flex justify-center transition-all duration-300">
+    <div class="w-full max-w-4xl rounded-2xl px-3.5 sm:px-5 py-3 bg-slate-950/80 border border-slate-800/85 backdrop-blur-xl shadow-2xl flex flex-col gap-2.5">
+
+      <!-- Row 1: Play/Pause, Speed, Camera Presets -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-3">
+          <button
+            id="playBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-slate-600/40 transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <span id="playIcon">⏸</span>
+            <span id="playLabel">Pause</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <label for="speedRange" class="text-xs text-slate-300 whitespace-nowrap">
+              Speed <span id="speedReadout" class="mono-label text-sky-300 font-semibold">1.0x</span>
+            </label>
+            <input
+              id="speedRange"
+              type="range"
+              min="0"
+              max="3"
+              step="0.1"
+              value="1.0"
+              class="cosmic-slider w-20 sm:w-28"
+            />
+          </div>
+        </div>
+
+        <!-- Camera Angle Presets -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] text-slate-400 mr-1 hidden sm:inline">View:</span>
+          <button
+            type="button"
+            data-cam="front"
+            class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-200 border border-sky-400/40 transition cursor-pointer"
+          >
+            Emblem
+          </button>
+          <button
+            type="button"
+            data-cam="tilted"
+            class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/75 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition cursor-pointer"
+          >
+            3D Relief
+          </button>
+          <button
+            type="button"
+            data-cam="edge"
+            class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/75 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition cursor-pointer"
+          >
+            Edge Stack
+          </button>
+        </div>
+      </div>
+
+      <!-- Row 2: Layer Toggles -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-group="cross"
+            class="layer-btn active px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 transition cursor-pointer"
+          >
+            Einstein’s Cross
+          </button>
+          <button
+            type="button"
+            data-group="rings"
+            class="layer-btn active px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-200 border border-sky-400/40 transition cursor-pointer"
+          >
+            Rings &amp; Stars
+          </button>
+          <button
+            type="button"
+            data-group="core"
+            class="layer-btn active px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 transition cursor-pointer"
+          >
+            Hydrogen &amp; 4 Forces
+          </button>
+        </div>
+
+        <div class="text-[11px] text-slate-400 mono-label">
+          EX UNIVERSUM NOS · CREATIO EX NIHILO
+        </div>
+      </div>
+
+      <!-- VelocityVibe Systems Attribution & Link -->
+      <div class="pt-1.5 border-t border-slate-800/60 flex items-center justify-center text-[11px] text-slate-400">
+        <span>
+          VelocityVibe Systems ·
+          <a
+            href="https://velocityvibesystems.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sky-300 hover:text-sky-200 underline underline-offset-2 transition"
+          >
+            velocityvibesystems.vercel.app
+          </a>
+        </span>
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      window.addEventListener('load', function () {
+        const canvas = document.getElementById('emblem3dCanvas');
+        const statusToast = document.getElementById('statusToast');
+        const playBtn = document.getElementById('playBtn');
+        const playIcon = document.getElementById('playIcon');
+        const playLabel = document.getElementById('playLabel');
+        const speedRange = document.getElementById('speedRange');
+        const speedReadout = document.getElementById('speedReadout');
+        const snapshotBtn = document.getElementById('snapshotBtn');
+        const toggleHudBtn = document.getElementById('toggleHudBtn');
+        const hudDock = document.getElementById('hudDock');
+        const camButtons = document.querySelectorAll('.cam-btn');
+        const layerButtons = document.querySelectorAll('.layer-btn');
+
+        // Helper to show non-blocking status toast
+        function showToast(msg) {
+          statusToast.textContent = msg;
+          statusToast.style.opacity = '1';
+          clearTimeout(showToast._timer);
+          showToast._timer = setTimeout(() => {
+            statusToast.style.opacity = '0';
+          }, 2200);
+        }
+
+        try {
+          // =====================================================================
+          // 1. SCENE, CAMERA & RENDERER SETUP
+          // =====================================================================
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x020409);
+          scene.fog = new THREE.FogExp2(0x020409, 0.022);
+
+          const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+          const defaultCamPos = new THREE.Vector3(0, 0, 11.5);
+          const targetCamPos = defaultCamPos.clone();
+          camera.position.copy(defaultCamPos);
+
+          const renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            preserveDrawingBuffer: true
+          });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.15;
+
+          // Lighting rig for metallic/neon depth
+          const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+          scene.add(ambientLight);
+
+          const keyLight = new THREE.DirectionalLight(0xe0f2fe, 1.35);
+          keyLight.position.set(5, 7, 10);
+          scene.add(keyLight);
+
+          const rimLight = new THREE.PointLight(0x38bdf8, 1.8, 28);
+          rimLight.position.set(-5, -4, 6);
+          scene.add(rimLight);
+
+          const warmLight = new THREE.PointLight(0xfacc15, 1.4, 24);
+          warmLight.position.set(4, 4, 5);
+          scene.add(warmLight);
+
+          // =====================================================================
+          // 2. PROCEDURAL TEXTURE HELPERS (CRISP GLYPHS, MOTTOES & GLOW SPRITES)
+          // =====================================================================
+          function createRadialGlowTexture(innerHex, midHex) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const g = c.getContext('2d');
+            const grad = g.createRadialGradient(128, 128, 4, 128, 128, 124);
+            grad.addColorStop(0.0, '#ffffff');
+            grad.addColorStop(0.22, innerHex);
+            grad.addColorStop(0.55, midHex);
+            grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+            g.fillStyle = grad;
+            g.fillRect(0, 0, 256, 256);
+            return new THREE.CanvasTexture(c);
+          }
+
+          function createExtrudedGlyphGeometry(char, sizePx, depthVal) {
+            const c = document.createElement('canvas');
+            c.width = 160;
+            c.height = 160;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 160, 160);
+            ctx.font = `900 ${sizePx}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(char, 80, 84);
+
+            const img = ctx.getImageData(0, 0, 160, 160);
+            const w = img.width;
+            const h = img.height;
+            const data = img.data;
+
+            // Build a 3D voxel/extruded relief mesh directly from rasterized glyph alpha
+            const positions = [];
+            const normals = [];
+            const step = 2;
+            const scale = 0.0052;
+            const halfZ = depthVal * 0.5;
+
+            function isSolid(gx, gy) {
+              if (gx < 0 || gy < 0 || gx >= w || gy >= h) return false;
+              return data[(gy * w + gx) * 4 + 3] > 110;
+            }
+
+            function pushQuad(p0, p1, p2, p3, n) {
+              positions.push(
+                p0.x, p0.y, p0.z,
+                p1.x, p1.y, p1.z,
+                p2.x, p2.y, p2.z,
+                p0.x, p0.y, p0.z,
+                p2.x, p2.y, p2.z,
+                p3.x, p3.y, p3.z
+              );
+              for (let k = 0; k < 6; k++) {
+                normals.push(n.x, n.y, n.z);
+              }
+            }
+
+            for (let y = 0; y < h; y += step) {
+              for (let x = 0; x < w; x += step) {
+                if (!isSolid(x, y)) continue;
+
+                const x0 = (x - w * 0.5) * scale;
+                const x1 = (x + step - w * 0.5) * scale;
+                const y0 = (w * 0.5 - (y + step)) * scale;
+                const y1 = (w * 0.5 - y) * scale;
+
+                // Front (+Z) & Back (-Z) faces
+                pushQuad(
+                  { x: x0, y: y0, z: halfZ },
+                  { x: x1, y: y0, z: halfZ },
+                  { x: x1, y: y1, z: halfZ },
+                  { x: x0, y: y1, z: halfZ },
+                  { x: 0, y: 0, z: 1 }
+                );
+                pushQuad(
+                  { x: x1, y: y0, z: -halfZ },
+                  { x: x0, y: y0, z: -halfZ },
+                  { x: x0, y: y1, z: -halfZ },
+                  { x: x1, y: y1, z: -halfZ },
+                  { x: 0, y: 0, z: -1 }
+                );
+
+                // Side walls where adjacent cell is empty
+                if (!isSolid(x + step, y)) {
+                  pushQuad(
+                    { x: x1, y: y0, z: halfZ },
+                    { x: x1, y: y0, z: -halfZ },
+                    { x: x1, y: y1, z: -halfZ },
+                    { x: x1, y: y1, z: halfZ },
+                    { x: 1, y: 0, z: 0 }
+                  );
+                }
+                if (!isSolid(x - step, y)) {
+                  pushQuad(
+                    { x: x0, y: y0, z: -halfZ },
+                    { x: x0, y: y0, z: halfZ },
+                    { x: x0, y: y1, z: halfZ },
+                    { x: x0, y: y1, z: -halfZ },
+                    { x: -1, y: 0, z: 0 }
+                  );
+                }
+                if (!isSolid(x, y - step)) {
+                  pushQuad(
+                    { x: x0, y: y1, z: halfZ },
+                    { x: x1, y: y1, z: halfZ },
+                    { x: x1, y: y1, z: -halfZ },
+                    { x: x0, y: y1, z: -halfZ },
+                    { x: 0, y: 1, z: 0 }
+                  );
+                }
+                if (!isSolid(x, y + step)) {
+                  pushQuad(
+                    { x: x1, y: y0, z: halfZ },
+                    { x: x0, y: y0, z: halfZ },
+                    { x: x0, y: y0, z: -halfZ },
+                    { x: x1, y: y0, z: -halfZ },
+                    { x: 0, y: -1, z: 0 }
+                  );
+                }
+              }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+            return geo;
+          }
+
+          function buildCurved3DMotto(text, isTop, fontSize, letterSpacingWorld, depthVal) {
+            const group = new THREE.Group();
+            const radius = 3.44;
+            const mat = new THREE.MeshStandardMaterial({
+              color: 0xfacc15,
+              emissive: 0xeab308,
+              emissiveIntensity: 0.62,
+              metalness: 0.72,
+              roughness: 0.22
+            });
+
+            const chars = text.split('');
+            const glyphCache = new Map();
+            const stepAngles = chars.map((ch) => {
+              if (!glyphCache.has(ch)) {
+                glyphCache.set(ch, createExtrudedGlyphGeometry(ch, fontSize, depthVal));
+              }
+              const box = new THREE.Box3().setFromBufferAttribute(
+                glyphCache.get(ch).getAttribute('position')
+              );
+              const glyphWidth = Math.max(0.18, box.max.x - box.min.x);
+              return (glyphWidth + letterSpacingWorld) / radius;
+            });
+
+            const totalAngle = stepAngles.reduce((a, b) => a + b, 0);
+
+            if (isTop) {
+              // Top arc in Three.js +Y-up coordinates centers around +PI/2 (12 o'clock), sweeping left-to-right
+              let cursor = Math.PI / 2 + totalAngle / 2;
+              for (let i = 0; i < chars.length; i++) {
+                const ch = chars[i];
+                const dTheta = stepAngles[i];
+                const theta = cursor - dTheta / 2;
+
+                const mesh = new THREE.Mesh(glyphCache.get(ch), mat);
+                mesh.position.set(
+                  radius * Math.cos(theta),
+                  radius * Math.sin(theta),
+                  0.16
+                );
+                mesh.rotation.z = theta - Math.PI / 2;
+                group.add(mesh);
+
+                cursor -= dTheta;
+              }
+            } else {
+              // Bottom arc centers around -PI/2 (6 o'clock), sweeping left-to-right so letters read upright
+              let cursor = -Math.PI / 2 - totalAngle / 2;
+              for (let i = 0; i < chars.length; i++) {
+                const ch = chars[i];
+                const dTheta = stepAngles[i];
+                const theta = cursor + dTheta / 2;
+
+                const mesh = new THREE.Mesh(glyphCache.get(ch), mat);
+                mesh.position.set(
+                  radius * Math.cos(theta),
+                  radius * Math.sin(theta),
+                  0.16
+                );
+                mesh.rotation.z = theta + Math.PI / 2;
+                group.add(mesh);
+
+                cursor += dTheta;
+              }
+            }
+
+            return group;
+          }
+
+          function createSymbolBadgeTexture(label, textColor, borderColor, bgColor, fontPx) {
+            const size = 160;
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext('2d');
+
+            ctx.clearRect(0, 0, size, size);
+
+            if (bgColor) {
+              ctx.beginPath();
+              ctx.arc(80, 80, 62, 0, Math.PI * 2);
+              ctx.fillStyle = bgColor;
+              ctx.fill();
+            }
+
+            if (borderColor) {
+              ctx.beginPath();
+              ctx.arc(80, 80, 62, 0, Math.PI * 2);
+              ctx.lineWidth = 7;
+              ctx.strokeStyle = borderColor;
+              ctx.shadowColor = borderColor;
+              ctx.shadowBlur = 12;
+              ctx.stroke();
+            }
+
+            ctx.shadowColor = textColor;
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = textColor;
+            ctx.font = `700 ${fontPx || 58}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, 80, 83);
+
+            return new THREE.CanvasTexture(c);
+          }
+
+          // =====================================================================
+          // 3. BACKGROUND STARFIELD
+          // =====================================================================
+          const starCount = 650;
+          const starPositions = new Float32Array(starCount * 3);
+          const starColors = new Float32Array(starCount * 3);
+          const palette = [
+            new THREE.Color(0xe2e8f0),
+            new THREE.Color(0x7dd3fc),
+            new THREE.Color(0xfef08a),
+            new THREE.Color(0xc4b5fd)
+          ];
+
+          for (let i = 0; i < starCount; i++) {
+            const i3 = i * 3;
+            const radius = 14 + Math.random() * 34;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+
+            starPositions[i3] = radius * Math.sin(phi) * Math.cos(theta);
+            starPositions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+            starPositions[i3 + 2] = radius * Math.cos(phi) - 6;
+
+            const col = palette[i % palette.length];
+            starColors[i3] = col.r;
+            starColors[i3 + 1] = col.g;
+            starColors[i3 + 2] = col.b;
+          }
+
+          const bgStarGeo = new THREE.BufferGeometry();
+          bgStarGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+          bgStarGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+          const bgStarMat = new THREE.PointsMaterial({
+            size: 0.14,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false
+          });
+          const bgStars = new THREE.Points(bgStarGeo, bgStarMat);
+          scene.add(bgStars);
+
+          // =====================================================================
+          // 4. MASTER EMBLEM GROUP & MEDALLION BASE
+          // =====================================================================
+          const emblemRoot = new THREE.Group();
+          scene.add(emblemRoot);
+
+          // Outer dark bezel disk & rim matching original 1:1 circular silhouette (r = 4.35)
+          const diskGeo = new THREE.CylinderGeometry(4.35, 4.35, 0.14, 72);
+          diskGeo.rotateX(Math.PI / 2);
+          const diskMat = new THREE.MeshStandardMaterial({
+            color: 0x050914,
+            metalness: 0.45,
+            roughness: 0.55
+          });
+          const medallionDisk = new THREE.Mesh(diskGeo, diskMat);
+          medallionDisk.position.z = -0.08;
+          emblemRoot.add(medallionDisk);
+
+          const outerBezelGeo = new THREE.TorusGeometry(4.22, 0.048, 20, 96);
+          const outerBezelMat = new THREE.MeshStandardMaterial({
+            color: 0x2563eb,
+            emissive: 0x1d4ed8,
+            emissiveIntensity: 0.65,
+            metalness: 0.7,
+            roughness: 0.25
+          });
+          const outerBezel = new THREE.Mesh(outerBezelGeo, outerBezelMat);
+          outerBezel.position.z = -0.01;
+          emblemRoot.add(outerBezel);
+
+          // =====================================================================
+          // 5. LAYER GROUPS: MOTTO & STARS, EINSTEIN'S CROSS, RINGS, ATOMIC CORE
+          // =====================================================================
+          const mottoGroup = new THREE.Group();
+          const crossGroup = new THREE.Group();
+          const ringsGroup = new THREE.Group();
+          const coreGroup = new THREE.Group();
+
+          emblemRoot.add(mottoGroup);
+          emblemRoot.add(crossGroup);
+          emblemRoot.add(ringsGroup);
+          emblemRoot.add(coreGroup);
+
+          // --- 5.1 Curved Latin Mottos ("EX UNIVERSUM NOS" & "CREATIO EX NIHILO") ---
+          // True 3D extruded curved letters in the outer band between outer bezel (r=4.22) and inner ring (r=2.56)
+          const topMotto3D = buildCurved3DMotto('EX UNIVERSUM NOS', true, 106, 0.075, 0.14);
+          const bottomMotto3D = buildCurved3DMotto('CREATIO EX NIHILO', false, 102, 0.068, 0.14);
+          mottoGroup.add(topMotto3D);
+          mottoGroup.add(bottomMotto3D);
+
+          // Upper-right "e+" badge perched near outer upper-right rim representing positron / positive matter
+          const ePlusTex = createSymbolBadgeTexture('e+', '#fef08a', '#facc15', 'rgba(20, 24, 10, 0.92)', 56);
+          const ePlusSpriteMat = new THREE.SpriteMaterial({
+            map: ePlusTex,
+            transparent: true,
+            depthWrite: false
+          });
+          const ePlusSprite = new THREE.Sprite(ePlusSpriteMat);
+          ePlusSprite.position.set(3.45, 2.72, 0.22);
+          ePlusSprite.scale.set(0.76, 0.76, 1);
+          mottoGroup.add(ePlusSprite);
+
+          // --- 5.2 Twin Eight-Pointed Stars (Left & Right) ---
+          function createOctagramGeometry(outerR, innerR, depth) {
+            const shape = new THREE.Shape();
+            const points = 16;
+            for (let i = 0; i < points; i++) {
+              const r = i % 2 === 0 ? outerR : innerR;
+              const angle = (i * Math.PI) / 8 - Math.PI / 2;
+              const x = Math.cos(angle) * r;
+              const y = Math.sin(angle) * r;
+              if (i === 0) {
+                shape.moveTo(x, y);
+              } else {
+                shape.lineTo(x, y);
+              }
+            }
+            shape.closePath();
+
+            const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+              depth: depth,
+              bevelEnabled: true,
+              bevelSegments: 2,
+              steps: 1,
+              bevelSize: 0.015,
+              bevelThickness: 0.015
+            });
+            extrudeGeo.center();
+            return extrudeGeo;
+          }
+
+          const octagramStarGeo = createOctagramGeometry(0.42, 0.18, 0.06);
+          const octagramStarMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xeab308,
+            emissiveIntensity: 0.72,
+            metalness: 0.75,
+            roughness: 0.2
+          });
+
+          // Center both rotating octagram stars in the outer band between outer bezel (r=4.22) and inner ring (r=2.56) -> r = 3.44
+          const leftStar = new THREE.Mesh(octagramStarGeo, octagramStarMat);
+          leftStar.position.set(-3.44, 0, 0.16);
+          ringsGroup.add(leftStar);
+
+          const rightStar = new THREE.Mesh(octagramStarGeo, octagramStarMat);
+          rightStar.position.set(3.44, 0, 0.16);
+          ringsGroup.add(rightStar);
+
+          // --- 5.3 Einstein's Cross (4 Faint Lensed Glows & Subtle Deep-Space Holes, No Lines) ---
+          const blueGlowTex = createRadialGlowTexture('rgba(125, 211, 252, 0.85)', 'rgba(56, 189, 248, 0.30)');
+          const amberGlowTex = createRadialGlowTexture('rgba(253, 224, 71, 0.85)', 'rgba(245, 158, 11, 0.28)');
+          const violetGlowTex = createRadialGlowTexture('rgba(233, 213, 255, 0.85)', 'rgba(168, 85, 247, 0.28)');
+
+          function createFaintHoleTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const g = c.getContext('2d');
+            const grad = g.createRadialGradient(128, 128, 6, 128, 128, 122);
+            grad.addColorStop(0.0, 'rgba(1, 2, 5, 0.62)');
+            grad.addColorStop(0.45, 'rgba(2, 4, 9, 0.28)');
+            grad.addColorStop(1.0, 'rgba(2, 4, 9, 0.0)');
+            g.fillStyle = grad;
+            g.fillRect(0, 0, 256, 256);
+            return new THREE.CanvasTexture(c);
+          }
+
+          const faintHoleTex = createFaintHoleTexture();
+
+          // Four faint lensed quasar spots positioned diagonally in the mid-band like the original logo
+          const crossCoords = [
+            { x: -1.45, y: 1.45, z: 0.04, tex: blueGlowTex, scale: 1.65, phase: 0.0 },
+            { x: 1.45, y: 1.45, z: 0.04, tex: amberGlowTex, scale: 1.65, phase: 1.57 },
+            { x: -1.45, y: -1.45, z: 0.04, tex: violetGlowTex, scale: 1.65, phase: 3.14 },
+            { x: 1.45, y: -1.45, z: 0.04, tex: blueGlowTex, scale: 1.65, phase: 4.71 }
+          ];
+
+          const quasarSprites = crossCoords.map((item) => {
+            const holeMat = new THREE.SpriteMaterial({
+              map: faintHoleTex,
+              transparent: true,
+              opacity: 0.52,
+              depthWrite: false
+            });
+            const holeSprite = new THREE.Sprite(holeMat);
+            holeSprite.position.set(item.x, item.y, item.z - 0.01);
+            holeSprite.scale.set(item.scale * 1.15, item.scale * 1.15, 1);
+            crossGroup.add(holeSprite);
+
+            const mat = new THREE.SpriteMaterial({
+              map: item.tex,
+              transparent: true,
+              opacity: 0.58,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false
+            });
+            const sprite = new THREE.Sprite(mat);
+            sprite.position.set(item.x, item.y, item.z);
+            sprite.scale.set(item.scale, item.scale, 1);
+            sprite.userData = { baseScale: item.scale, phase: item.phase };
+            crossGroup.add(sprite);
+            return sprite;
+          });
+
+          // --- 5.4 Nested Concentric Rings (Matching Original Inner Blue & Red Rings) ---
+          const outerBlueRingGeo = new THREE.TorusGeometry(2.60, 0.042, 20, 100);
+          const outerBlueRingMat = new THREE.MeshStandardMaterial({
+            color: 0x2563eb,
+            emissive: 0x1d4ed8,
+            emissiveIntensity: 0.65,
+            metalness: 0.65,
+            roughness: 0.25
+          });
+          const outerBlueRing = new THREE.Mesh(outerBlueRingGeo, outerBlueRingMat);
+          outerBlueRing.position.z = 0.08;
+          ringsGroup.add(outerBlueRing);
+
+          const innerRedRingGeo = new THREE.TorusGeometry(2.48, 0.036, 20, 100);
+          const innerRedRingMat = new THREE.MeshStandardMaterial({
+            color: 0xef4444,
+            emissive: 0xdc2626,
+            emissiveIntensity: 0.65,
+            metalness: 0.65,
+            roughness: 0.25
+          });
+          const innerRedRing = new THREE.Mesh(innerRedRingGeo, innerRedRingMat);
+          innerRedRing.position.z = 0.12;
+          ringsGroup.add(innerRedRing);
+
+          // --- 5.5 Hydrogen Atom, Inverted Quark Triangle ('E', 'U', 'U', 'D'), 4 Forces & Constants ---
+          // Match original inverted triangle vertices: top-left (-1.12, 0.72), top-right (1.12, 0.72), bottom (0, -1.24)
+          const vTopLeft = new THREE.Vector3(-1.12, 0.72, 0.22);
+          const vTopRight = new THREE.Vector3(1.12, 0.72, 0.22);
+          const vBottom = new THREE.Vector3(0.0, -1.24, 0.22);
+
+          function createCylinderBetween(p1, p2, radius, mat) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            const geo = new THREE.CylinderGeometry(radius, radius, len, 16);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            return mesh;
+          }
+
+          const edgeGreenMat = new THREE.MeshStandardMaterial({
+            color: 0x4ade80,
+            emissive: 0x22c55e,
+            emissiveIntensity: 0.65
+          });
+          const edgeCyanMat = new THREE.MeshStandardMaterial({
+            color: 0x22d3ee,
+            emissive: 0x06b6d4,
+            emissiveIntensity: 0.65
+          });
+          const edgeGoldMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            emissive: 0xeab308,
+            emissiveIntensity: 0.65
+          });
+
+          coreGroup.add(createCylinderBetween(vTopLeft, vTopRight, 0.04, edgeGreenMat));
+          coreGroup.add(createCylinderBetween(vTopRight, vBottom, 0.04, edgeCyanMat));
+          coreGroup.add(createCylinderBetween(vBottom, vTopLeft, 0.04, edgeGoldMat));
+
+          // Quark / Core Nodes ('U', 'U', 'D', 'E')
+          function addLabelSprite(text, colorHex, borderHex, bgHex, pos, scale, fontPx) {
+            const tex = createSymbolBadgeTexture(text, colorHex, borderHex, bgHex, fontPx || 62);
+            const mat = new THREE.SpriteMaterial({
+              map: tex,
+              transparent: true,
+              depthWrite: false
+            });
+            const spr = new THREE.Sprite(mat);
+            spr.position.copy(pos);
+            spr.scale.set(scale, scale, 1);
+            coreGroup.add(spr);
+            return spr;
+          }
+
+          // Top-Left Up Quark ('U' blue)
+          addLabelSprite('U', '#93c5fd', '#3b82f6', 'rgba(9, 21, 43, 0.90)', vTopLeft.clone().add(new THREE.Vector3(0, 0, 0.08)), 0.62, 66);
+          // Top-Right Up Quark ('U' red)
+          addLabelSprite('U', '#fca5a5', '#ef4444', 'rgba(34, 11, 18, 0.90)', vTopRight.clone().add(new THREE.Vector3(0, 0, 0.08)), 0.62, 66);
+          // Bottom Down Quark ('D' green)
+          addLabelSprite('D', '#86efac', '#22c55e', 'rgba(7, 33, 22, 0.90)', vBottom.clone().add(new THREE.Vector3(0, 0, 0.08)), 0.62, 66);
+          // Center 'E' marker inside triangle matching original prominent 'E'
+          addLabelSprite('E', '#fef08a', '#facc15', 'rgba(2, 6, 23, 0.85)', new THREE.Vector3(0, 0.14, 0.30), 0.96, 78);
+
+          // Four Fundamental Forces ('G', 'EM', 'S', 'W') & Physical Markers ('C', 'm', '2') in original layout
+          addLabelSprite('G', '#93c5fd', null, null, new THREE.Vector3(0, 2.15, 0.24), 0.48, 60);
+          addLabelSprite('EM', '#67e8f9', null, null, new THREE.Vector3(0, -2.15, 0.24), 0.54, 54);
+          addLabelSprite('S', '#67e8f9', null, null, new THREE.Vector3(-1.92, -0.06, 0.24), 0.46, 58);
+          addLabelSprite('W', '#67e8f9', null, null, new THREE.Vector3(1.92, -0.06, 0.24), 0.46, 58);
+
+          addLabelSprite('C', '#22d3ee', null, null, new THREE.Vector3(0, 1.32, 0.24), 0.52, 64);
+          addLabelSprite('m', '#22d3ee', null, null, new THREE.Vector3(-0.78, -0.55, 0.24), 0.54, 64);
+          addLabelSprite('2', '#facc15', null, null, new THREE.Vector3(0.78, -0.55, 0.24), 0.52, 64);
+
+          // 3D Tilted Hydrogen Electron Orbit & Orbiting Electron Sphere
+          const orbitGroup = new THREE.Group();
+          orbitGroup.position.set(0, 0.14, 0.34);
+          orbitGroup.rotation.set(1.12, 0.28, -0.42);
+          coreGroup.add(orbitGroup);
+
+          const orbitRadius = 1.62;
+          const orbitRingGeo = new THREE.TorusGeometry(orbitRadius, 0.015, 12, 96);
+          const orbitRingMat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.38
+          });
+          const orbitRing = new THREE.Mesh(orbitRingGeo, orbitRingMat);
+          orbitGroup.add(orbitRing);
+
+          const electronGeo = new THREE.SphereGeometry(0.11, 20, 20);
+          const electronMat = new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 1.4,
+            roughness: 0.15
+          });
+          const electronMesh = new THREE.Mesh(electronGeo, electronMat);
+          orbitGroup.add(electronMesh);
+
+          // =====================================================================
+          // 6. INTERACTIVE CAMERA ORBIT / ZOOM / PRESETS
+          // =====================================================================
+          let isDragging = false;
+          let prevPointer = { x: 0, y: 0 };
+          let userRotation = { x: 0, y: 0 };
+          let targetRotation = { x: 0, y: 0 };
+
+          function setActiveCamButton(mode) {
+            camButtons.forEach((b) => {
+              const active = b.getAttribute('data-cam') === mode;
+              b.className = active
+                ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-200 border border-sky-400/40 transition cursor-pointer'
+                : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/75 hover:bg-slate-700/80 text-slate-300 border border-slate-700/60 transition cursor-pointer';
+            });
+          }
+
+          function applyCameraPreset(mode) {
+            setActiveCamButton(mode);
+            if (mode === 'front') {
+              targetCamPos.set(0, 0, 11.5);
+              targetRotation.x = 0;
+              targetRotation.y = 0;
+            } else if (mode === 'tilted') {
+              targetCamPos.set(3.2, 2.2, 10.6);
+              targetRotation.x = -0.18;
+              targetRotation.y = 0.24;
+            } else if (mode === 'edge') {
+              targetCamPos.set(9.8, 0.8, 4.2);
+              targetRotation.x = -0.06;
+              targetRotation.y = 0.95;
+            }
+          }
+
+          camButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              applyCameraPreset(btn.getAttribute('data-cam'));
+            });
+          });
+
+          canvas.addEventListener('pointerdown', (e) => {
+            isDragging = true;
+            prevPointer.x = e.clientX;
+            prevPointer.y = e.clientY;
+          });
+
+          window.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevPointer.x;
+            const dy = e.clientY - prevPointer.y;
+            prevPointer.x = e.clientX;
+            prevPointer.y = e.clientY;
+
+            targetRotation.y += dx * 0.0065;
+            targetRotation.x += dy * 0.0065;
+            targetRotation.x = Math.max(-1.35, Math.min(1.35, targetRotation.x));
+          });
+
+          window.addEventListener('pointerup', () => {
+            isDragging = false;
+          });
+
+          canvas.addEventListener(
+            'wheel',
+            (e) => {
+              e.preventDefault();
+              const delta = e.deltaY * 0.008;
+              const nextZ = Math.max(5.5, Math.min(20, targetCamPos.z + delta));
+              const scale = nextZ / Math.max(0.001, targetCamPos.z);
+              targetCamPos.multiplyScalar(scale);
+            },
+            { passive: false }
+          );
+
+          canvas.addEventListener('dblclick', () => {
+            applyCameraPreset('front');
+          });
+
+          // =====================================================================
+          // 7. HUD CONTROLS (PLAY/PAUSE, SPEED, LAYERS, SNAPSHOT, HIDE HUD)
+          // =====================================================================
+          let isPlaying = true;
+          let speedMultiplier = 1.0;
+          let hudVisible = true;
+
+          playBtn.addEventListener('click', () => {
+            isPlaying = !isPlaying;
+            playIcon.textContent = isPlaying ? '⏸' : '▶';
+            playLabel.textContent = isPlaying ? 'Pause' : 'Play';
+          });
+
+          speedRange.addEventListener('input', (e) => {
+            speedMultiplier = parseFloat(e.target.value) || 0;
+            speedReadout.textContent = `${speedMultiplier.toFixed(1)}x`;
+            if (speedMultiplier > 0 && !isPlaying) {
+              isPlaying = true;
+              playIcon.textContent = '⏸';
+              playLabel.textContent = 'Pause';
+            }
+          });
+
+          const groupMap = {
+            cross: crossGroup,
+            rings: ringsGroup,
+            core: coreGroup
+          };
+
+          layerButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const key = btn.getAttribute('data-group');
+              const grp = groupMap[key];
+              if (!grp) return;
+              const nextVisible = !grp.visible;
+              grp.visible = nextVisible;
+              btn.classList.toggle('opacity-45', !nextVisible);
+            });
+          });
+
+          snapshotBtn.addEventListener('click', () => {
+            try {
+              renderer.render(scene, camera);
+              const dataUrl = canvas.toDataURL('image/png');
+              const link = document.createElement('a');
+              link.download = 'nepp1963-3d-emblem.png';
+              link.href = dataUrl;
+              link.click();
+              showToast('Saved nepp1963-3d-emblem.png');
+            } catch (err) {
+              showToast('Could not export snapshot in this view');
+            }
+          });
+
+          toggleHudBtn.addEventListener('click', () => {
+            hudVisible = !hudVisible;
+            hudDock.style.opacity = hudVisible ? '1' : '0';
+            hudDock.style.pointerEvents = hudVisible ? 'auto' : 'none';
+            toggleHudBtn.textContent = hudVisible ? 'Hide HUD' : 'Show HUD';
+          });
+
+          // =====================================================================
+          // 8. RESIZE & MAIN ANIMATION LOOP
+          // =====================================================================
+          function handleResize() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          }
+
+          window.addEventListener('resize', handleResize);
+
+          let simTime = 0;
+          let lastTimestamp = performance.now();
+
+          function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
+            lastTimestamp = now;
+
+            if (isPlaying) {
+              simTime += dt * speedMultiplier;
+            }
+
+            // Smooth camera & drag-rotation interpolation
+            camera.position.lerp(targetCamPos, 0.08);
+            userRotation.x += (targetRotation.x - userRotation.x) * 0.09;
+            userRotation.y += (targetRotation.y - userRotation.y) * 0.09;
+
+            emblemRoot.rotation.x = userRotation.x;
+            emblemRoot.rotation.y = userRotation.y;
+
+            // Counter-rotating concentric rings
+            outerBlueRing.rotation.z = simTime * 0.22;
+            innerRedRing.rotation.z = -simTime * 0.28;
+
+            // Eight-pointed stars gentle spin
+            leftStar.rotation.z = simTime * 0.35;
+            rightStar.rotation.z = -simTime * 0.35;
+
+            // Einstein's Cross 4 lensed quasar glows shimmer
+            for (let i = 0; i < quasarSprites.length; i++) {
+              const spr = quasarSprites[i];
+              const pulse = 0.86 + 0.22 * Math.sin(simTime * 2.1 + spr.userData.phase);
+              const sc = spr.userData.baseScale * pulse;
+              spr.scale.set(sc, sc, 1);
+              spr.material.opacity = 0.45 + 0.32 * (0.5 + 0.5 * Math.sin(simTime * 2.1 + spr.userData.phase));
+            }
+
+            // Orbiting electron along hydrogen orbit
+            const electronAngle = simTime * 1.45;
+            electronMesh.position.set(
+              Math.cos(electronAngle) * orbitRadius,
+              Math.sin(electronAngle) * orbitRadius,
+              0
+            );
+
+            // Subtle background starfield drift
+            bgStars.rotation.y = simTime * 0.025;
+            bgStars.rotation.x = simTime * 0.012;
+
+            renderer.render(scene, camera);
+          }
+
+          requestAnimationFrame(animate);
+          } catch (err) {
+          console.error('Error running nepp1963 3D emblem:', err);
+          showToast('3D initialization error — check console');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
