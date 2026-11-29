@@ -1,4 +1,4 @@
-**# nepp1963 — 3D Interactive Emblem
+nepp1963 — 3D Interactive Emblem
 
 > **EX UNIVERSUM NOS · CREATIO EX NIHILO**
 
